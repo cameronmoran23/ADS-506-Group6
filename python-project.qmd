@@ -35,3 +35,15 @@ from neuralforecast.losses.pytorch import DistributionLoss
 
 RANDOM_SEED = 123
 ```
+
+## Step 1 Load Data
+
+```{python}
+#| label: load-data
+us_total = pd.read_csv("data/us_total.csv")
+ma_df = us_total[us_total["state"] == "Massachusetts"].reset_index(drop=True)
+
+ma_df.head(5)
+```
+
+## Step 2 Exploratory Data Analysis
