@@ -1,0 +1,37 @@
+---
+title: "Forecasting Massachusetts Natural Gas Consumption (Python)"
+subtitle: "ADS-506 Final Project"
+author: "ADS-506 Group 6"
+jupyter: python3
+format:
+    pdf:
+        geometry: "top=1in, bottom=1in, left=0.75in, right=0.75in"
+execute:
+    cache: false
+---
+
+```{python}
+#| label: setup
+import time
+import logging
+import warnings
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import matplotlib.figure
+from statsmodels.tsa.stattools import kpss
+from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
+from statsmodels.stats.diagnostic import acorr_ljungbox
+from statsforecast import StatsForecast
+from statsforecast.arima import ndiffs, ARIMASummary
+from statsforecast.models import ARIMA, AutoARIMA, AutoETS, Naive
+from fpppy.utils import plot_series, plot_diagnostics
+from fpppy.models import LinearRegression
+from utilsforecast.plotting import plot_series as plot_series_multi
+from prophet import Prophet
+from neuralforecast import NeuralForecast
+from neuralforecast.models import MLP
+from neuralforecast.losses.pytorch import DistributionLoss
+
+RANDOM_SEED = 123
+```
