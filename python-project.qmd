@@ -40,7 +40,8 @@ matplotlib.figure.Figure.show = lambda self, *a, **k: None
 
 # Quiet Prophet (cmdstanpy) and PyTorch Lightning logs
 logging.getLogger("cmdstanpy").disabled = True
-for name in ("prophet", "pytorch_lightning", "lightning.pytorch", "lightning_fabric", "lightning.fabric"):
+for name in ("prophet", "pytorch_lightning", "lightning.pytorch", 
+"lightning_fabric", "lightning.fabric"):
     logging.getLogger(name).setLevel(logging.ERROR)
 
 RANDOM_SEED = 123
@@ -112,7 +113,7 @@ print(f"IQR bounds: {lower:,.0f} to {upper:,.0f}")
 print(f"Outliers: {len(outliers)}")
 ```
 
-*No values fall outside the IQR bounds (293,067 to 512,355). Even if there were outliers that were relatively close to these bounds, they would not be removed because they would likely be real datapoints.*
+*No values fall outside the IQR bounds (293,068 to 512,354). Even if there were outliers that were relatively close to these bounds, they would not be removed because they would likely be real datapoints.*
 
 ```{python}
 #| label: eda-stationarity
@@ -224,8 +225,10 @@ valid = ma_df.loc[ma_df["ds"] > "2015-01-01", ["unique_id", "ds", "y"]]
 train_log = train.copy()
 train_log["y"] = np.log(train_log["y"])
 
-print(f"Training: {train['ds'].dt.year.min()}-{train['ds'].dt.year.max()} ({len(train)} years)")
-print(f"Validation: {valid['ds'].dt.year.min()}-{valid['ds'].dt.year.max()} ({len(valid)} years)")
+print(f"Training: {train['ds'].dt.year.min()}-{train['ds'].dt.year.max()} "
+    f"({len(train)} years)")
+print(f"Validation: {valid['ds'].dt.year.min()}-{valid['ds'].dt.year.max()} "
+    f"({len(valid)} years)")
 ```
 
 *Split the data into a training set (1997–2015) and a validation set (2016–2019). The training set has 19 years of data and the validation set has 4 years.*
@@ -245,11 +248,13 @@ def fit_tslm(train, log=False):
 
 def forecast_tslm(fit, h, last_date, log=False, name="TSLM"):
     model, n_train = fit
-    future_dates = pd.date_range(last_date + pd.offsets.YearBegin(1), periods=h, freq="YS")
+    future_dates = pd.date_range(last_date + pd.offsets.YearBegin(1), 
+        periods=h, freq="YS")
     preds = model.predict(tslm_design_matrix(h, trend_offset=n_train))
     if log:
         preds = np.exp(preds)
-    return pd.DataFrame({"unique_id": "Massachusetts", "ds": future_dates, name: preds})
+    return pd.DataFrame({"unique_id": "Massachusetts", 
+        "ds": future_dates, name: preds})
 ```
 
 *These helper functions are in place to assist in the training, forecasting, etc. of the TSLM models. They come from modules 3-4 of the class materials.*
@@ -325,7 +330,7 @@ nf_log_mlp.fit(train_log)
 print("All models fit")
 ```
 
-*We fit 11 models in this cell. 2 Auto Arima, 2 Auto ETS, 2 TSLM, 2 Prophet, and 2 MLP, and one Naive Baseline. These models all have two variants because they are fit to both the original and log-transformed data. Because the data is annual, any seasonal settings are turned off.*
+*We fit 11 models in this cell: 2 Auto Arima, 2 Auto ETS, 2 TSLM, 2 Prophet, and 2 MLP, and 1 Naive Baseline. These models all have two variants because they are fit to both the original and log-transformed data. Because the data is annual, any seasonal settings are turned off.*
 
 ```{python}
 #| label: model-specs
@@ -358,7 +363,8 @@ print(f"LogProphet: {prophet_log.growth} trend")
 fitted_mlp = nf_mlp.models[0]
 n_params = sum(p.numel() for p in fitted_mlp.parameters())
 print(f"MLP: input size = {fitted_mlp.hparams.input_size} years, "
-      f"hidden layers = {fitted_mlp.hparams.num_layers} x {fitted_mlp.hparams.hidden_size}, "
+      f"hidden layers = {fitted_mlp.hparams.num_layers} x "
+      f"{fitted_mlp.hparams.hidden_size}, "
       f"parameters = {n_params:,}")
 ```
 
@@ -414,7 +420,7 @@ print(train_metrics)
 
 *The trend models (TSLM and Prophet) fit the training data best, with MAPEs of 4.17%. Their log-transformed counterparts (LogTSLM and LogProphet) have lower MAPE values of 4.15% and 2.71% respectively. The random-walk models (AutoETS and AutoARIMA) have almost the same error metrics (MAPE 4.38%) because they all forecast each year as the previous year's value, essentially the Naive model (MAPE 4.6%). The log transformation helped both the TSLM and Prophet models by reducing their errors, but it helped the Prophet model the most (4.17% to 2.71%).*
 
-*The MLP models aren't included because it can't forecast for years without 4 previous years of data, so its error metrics aren't comparable to the other models.*
+*The MLP models aren't included because they can't forecast for years without 4 previous years of data, so its error metrics aren't comparable to the other models.*
 
 ```{python}
 #| label: valid-metrics
@@ -422,7 +428,8 @@ print(train_metrics)
 base_fc = sf_base.predict(h=forecast_horizon)
 log_fc = sf_log.predict(h=forecast_horizon)
 tslm_fc = forecast_tslm(base_tslm, forecast_horizon, train["ds"].max(), name="TSLM")
-log_tslm_fc = forecast_tslm(log_tslm, forecast_horizon, train["ds"].max(), log=True, name="LogTSLM")
+log_tslm_fc = forecast_tslm(log_tslm, forecast_horizon, train["ds"].max(), 
+    log=True, name="LogTSLM")
 prophet_fc = prophet_base.predict(valid[["ds"]])
 log_prophet_fc = prophet_log.predict(valid[["ds"]])
 mlp_fc = nf_mlp.predict()
@@ -451,12 +458,12 @@ valid_metrics = accuracy_table(valid["y"], forecast_list)
 print(valid_metrics)
 ```
 
-*LogProphet produces the best validation forecast with RMSE = 8,645  and MAPE = 1.46%. The interesting thing is that the base Prophet model performs worse (than the other models), at position 8 of 11 with RMSE = 13,466 and MAPE = 2.78%. It doesn't seem like the performance is that much worse, but its position in the model leaderboard is significantly worse for the base Prophet model. The worst performing models are the MLP and LogMLP models which both have a MAPE of 4.00%. These models likely overfit to the training data, because of their complexity and the limited nature of the dataset we selected. Over 1 million training parameters with 2 hidden layers is likely excessive for this dataset, and led to possible overfitting.*
+*LogProphet produces the best validation forecast with RMSE = 8,645 and MAPE = 1.46%. The interesting thing is that the base Prophet model performs worse (than the other models), at position 8 of 11 with RMSE = 13,466 and MAPE = 2.78%. It doesn't seem like the performance is that much worse, but its position in the model leaderboard is significantly worse for the base Prophet model. The worst performing models are the MLP and LogMLP models which both have a MAPE of 4.00%. These models likely overfit to the training data, because of their complexity and the limited nature of the dataset we selected. Over 1 million training parameters with 2 hidden layers is likely excessive for this dataset, and led to possible overfitting.*
 
 ```{python}
 #| label: valid-plot
 # actual vs forecast for one model from each family
-# the best performing model for each model family is selected based on validation performance
+# the best model from each family is selected based on validation performance
 valid_fc = valid[["ds", "y"]].reset_index(drop=True)
 for name, forecast in forecast_list:
     valid_fc[name] = np.asarray(forecast)
@@ -495,7 +502,8 @@ final_95 = Prophet(yearly_seasonality=False, weekly_seasonality=False,
 final_95.fit(full_log)
 
 # forecast the next 4 years and undo the log transformation
-future = final_95.make_future_dataframe(periods=forecast_horizon, freq="YS", include_history=False)
+future = final_95.make_future_dataframe(periods=forecast_horizon, 
+    freq="YS", include_history=False)
 fc_80 = final_80.predict(future)
 fc_95 = final_95.predict(future)
 final_fc = pd.DataFrame({
@@ -513,7 +521,8 @@ fig, ax = plt.subplots(figsize=(8, 4))
 # actuals plotted
 ax.plot(history["ds"], history["y"], color="black", marker="o", label="Actual")
 # forecast plotted as line
-ax.plot(final_fc["ds"], final_fc["Forecast"], color="tab:blue", marker=".", label="LogProphet forecast")
+ax.plot(final_fc["ds"], final_fc["Forecast"], color="tab:blue", 
+    marker=".", label="LogProphet forecast")
 # 95% forecast interval plotted as shaded area
 ax.fill_between(final_fc["ds"], final_fc["lo-95"], final_fc["hi-95"],
                 color="tab:blue", alpha=0.15, label="95% interval")
@@ -528,7 +537,7 @@ ax.legend(loc="upper left", ncols=2)
 plt.show()
 ```
 
-*We refit the LogProphet model on all 23 year of data (1997-2019) to forecast the next 4 years (2020–2023). The forecasts show a slight upward trend that is consistent with the historical data, if you were to smooth out the plot. There are a lot of peaks and dips in the historical data, but there is an underlying upward trend that the LogProphet model captures. The plot also showcases the 80% and 95% forecast intervals, which required fitting the same model twice to get both intervals.*
+*We refit the LogProphet model on all 23 years of data (1997-2019) to forecast the next 4 years (2020–2023). The forecasts show a slight upward trend that is consistent with the historical data, if you were to smooth out the plot. There are a lot of peaks and dips in the historical data, but there is an underlying upward trend that the LogProphet model captures. The plot also showcases the 80% and 95% forecast intervals, which required fitting the same model twice to get both intervals.*
 
 ```{python}
 #| label: final-forecast-table
@@ -536,13 +545,15 @@ plt.show()
 final_table = pd.DataFrame({
     "Year": final_fc["ds"].dt.year,
     "Forecast": final_fc["Forecast"].round(0),
-    "80% interval": final_fc["lo-80"].map("{:,.0f}".format) + " - " + final_fc["hi-80"].map("{:,.0f}".format),
-    "95% interval": final_fc["lo-95"].map("{:,.0f}".format) + " - " + final_fc["hi-95"].map("{:,.0f}".format),
+    "80% interval": final_fc["lo-80"].map("{:,.0f}".format) + 
+        " - " + final_fc["hi-80"].map("{:,.0f}".format),
+    "95% interval": final_fc["lo-95"].map("{:,.0f}".format) + 
+        " - " + final_fc["hi-95"].map("{:,.0f}".format),
 })
 print(final_table)
 ```
 
-*The prediction intervals widen out very quickly over the 4 year forecast. The 95% interval for 2020 is 416,942 - 470,060 and grows to 379,486 - 519,479 in 2023, which is a significant increase in uncertainty. The 80% interval is narrower, but still grows from 4425,408 - 460,314 in 2020 to 406,015 - 492,263 in 2023. The actual forecast values grow much more gradually, starting at 441,756 in 2020 to 447,415 in 2023.*
+*The prediction intervals widen out very quickly over the 4 year forecast. The 95% interval for 2020 is 416,942 - 470,060 and grows to 379,486 - 519,479 in 2023, which is a significant increase in uncertainty. The 80% interval is narrower, but still grows from 425,408 - 460,314 in 2020 to 406,015 - 492,263 in 2023. The actual forecast values grow much more gradually, starting at 441,756 in 2020 to 447,415 in 2023.*
 
 ## Conclusions
 
