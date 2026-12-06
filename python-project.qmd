@@ -139,6 +139,8 @@ ax.set_ylabel("Consumption (million ft^3)")
 plt.show()
 ```
 
+*The anual consumption for Massachusetts trends upward over the time period. There is no seasonality because the data is annual. There are noticeable swings, such as the 2011 peak followed by the 2012 drop, likely from seasonal data our time interval doesn't allow us to capture.*
+
 ```{python}
 #| label: eda-time-plot-ma
 # centered 5-year moving average
@@ -158,6 +160,8 @@ ax.legend()
 plt.show()
 ```
 
+*The 5-MA smooths out the noise from year-to-year and shows the underlying trend more clearly. Consumption rises throughout the period. The first five years average ~360,000 and the last five average ~440,000.*
+
 ```{python}
 #| label: eda-year-over-year-change
 fig, ax = plt.subplots(figsize=(8, 4))
@@ -171,6 +175,8 @@ ax.legend()
 plt.show()
 ```
 
+*The year-over-year changes fluctuate around zero with an overall positive trend. The changes show clear swings, some more extreme than others. This is a very noisy dataset and we will have to compensate for that in our modeling.*
+
 ```{python}
 #| label: eda-acf-levels
 # use 5 lags again as a reasonable number for 23 years of data
@@ -179,6 +185,8 @@ plt.xlabel("Lag (years)")
 plt.ylabel("ACF")
 plt.show()
 ```
+
+*The ACF starts high (~0.75 at lag 1) and falls gradually. The only only point outside of the significant bound is the lag 1 data point. Since the ACF is trending downward, this suggests the series is non-stationary.*
 
 ```{python}
 #| label: eda-acf-pacf-diff
@@ -192,3 +200,5 @@ plt.xlabel("Lag (years)")
 plt.ylabel("PACF")
 plt.show()
 ```
+
+*All lags fall within the significant bounds for both the ACF and PACF, so the year-to-year changes show no autocorrelation. This suggests that the differencing step helped make the series stationary.*
