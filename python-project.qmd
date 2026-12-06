@@ -59,6 +59,7 @@ ma_df.head(5)
 ```
 
 ## Exploratory Data Analysis (Text)
+
 ```{python}
 #| label: eda-shape-and-date-range
 print(f"Shape: {ma_df.shape}")
@@ -452,7 +453,25 @@ print(valid_metrics)
 
 
 ```{python}
+#| label: valid-plot
+# actual vs forecast for one model from each family
+# the best performing model for each model family is selected based on validation performance
+valid_fc = valid[["ds", "y"]].reset_index(drop=True)
+for name, forecast in forecast_list:
+    valid_fc[name] = np.asarray(forecast)
 
+# don't keep the entire history of the forecast period will be very small
+history = ma_df[ma_df["ds"] >= "2005-01-01"]
+fig, ax = plt.subplots(figsize=(8, 4))
+ax.plot(history["ds"], history["y"], color="black", marker="o", label="Actual")
+for name in ["LogProphet", "LogAutoETS", "AutoARIMA", "TSLM", "MLP", "Naive"]:
+    ax.plot(valid_fc["ds"], valid_fc[name], marker=".", label=name)
+ax.axvline(pd.Timestamp("2016-01-01"), color="gray", linestyle="--")
+ax.set_title("Validation Forecasts vs Actual (2016-2019)")
+ax.set_xlabel("Year")
+ax.set_ylabel("Consumption (million ft^3)")
+ax.legend(ncols=3, fontsize=8)
+plt.show()
 ```
 
 ```{python}
