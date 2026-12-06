@@ -208,6 +208,8 @@ plt.show()
 
 *All lags fall within the significant bounds for both the ACF and PACF, so the year-to-year changes show no autocorrelation. This suggests that the differencing step helped make the series stationary.*
 
+## Data Preparation
+
 ```{python}
 #| label: train-valid-split
 # hold out the last 4 years (2016-2019) for validation
@@ -224,6 +226,8 @@ print(f"Validation: {valid['ds'].dt.year.min()}-{valid['ds'].dt.year.max()} ({le
 ```
 
 *Split the data into a training set (1997–2015) and a validation set (2016–2019). The training set has 19 years of data and the validation set has 4 years.*
+
+## Modeling
 
 ```{python}
 #| label: tslm-helpers
@@ -362,6 +366,8 @@ print(f"MLP: input size = {fitted_mlp.hparams.input_size} years, "
 *TSLM and Prophet: Both use a linear trend. The TSLM estimates growth of about 4,528 million ft^3 per year (0.0115 log units). Unlike the auto ETS and ARIMA models, these models assume the upward trend continues.*
 
 *MLP: The network uses the last 4 years as inputs and has 2 hidden layers of 1,024 units. There are about 1.06 million parameters for the model.*
+
+## Evaluation
 
 ```{python}
 #| label: metrics-function
