@@ -39,7 +39,7 @@ warnings.filterwarnings("ignore")
 RANDOM_SEED = 123
 ```
 
-## Step 1 Load Data
+## Load Data
 
 ```{python}
 #| label: load-data
@@ -52,7 +52,7 @@ ma_df["ds"] = pd.to_datetime(ma_df["ds"].astype(str), format="%Y")
 ma_df.head(5)
 ```
 
-## Step 2 Exploratory Data Analysis
+## Exploratory Data Analysis (Text)
 ```{python}
 #| label: eda-shape-and-date-range
 print(f"Shape: {ma_df.shape}")
@@ -125,3 +125,70 @@ print(f"kpss_pvalue (differenced): {kpss_pvalue_diff:.2f}")
 ```
 
 *We followed the FPPpy Chapter 9 testing flow. The KPSS test on the original series gives a statistic of 0.5873 with a p-value of 0.02, so we reject the null hypothesis of stationarity. The ndiffs function shows that one first difference is needed, and no seasonal differencing applies to in this case because it's annual data. After one difference, the KPSS p-value is 0.0957 with a p-value of 0.1, so we fail to reject the null hypothesis of stationarity, and the differenced series is stationary.*
+
+## Exploratory Data Analysis (Visuals)
+
+```{python}
+#| label: eda-time-plot-basic
+# basic time plot of the series with markers for data points
+fig, ax = plt.subplots(figsize=(8, 4))
+ax.plot(ma_df["ds"], ma_df["y"], marker="o")
+ax.set_title("Massachusetts Natural Gas Consumption, 1997-2019")
+ax.set_xlabel("Year")
+ax.set_ylabel("Consumption (million ft^3)")
+plt.show()
+```
+
+```{python}
+#| label: eda-time-plot-ma
+# centered 5-year moving average
+# 5 was selected because it was seemed reasonable for 23 years of data
+# calculate centered 5-year moving average
+ma_df["5-MA"] = ma_df["y"].rolling(5, center=True).mean()
+
+fig, ax = plt.subplots(figsize=(8, 4))
+# plot actual values
+ax.plot(ma_df["ds"], ma_df["y"], marker="o", label="Actual")
+# plot centered 5-year moving average
+ax.plot(ma_df["ds"], ma_df["5-MA"], label="5-MA")
+ax.set_title("Massachusetts Natural Gas Consumption, 1997-2019")
+ax.set_xlabel("Year")
+ax.set_ylabel("Consumption (million ft^3)")
+ax.legend()
+plt.show()
+```
+
+```{python}
+#| label: eda-year-over-year-change
+fig, ax = plt.subplots(figsize=(8, 4))
+# bar chart of differenced values (year-over-year change)
+ax.bar(ma_df["ds"].iloc[1:].dt.year, differenced)
+ax.axhline(0, color="black", linewidth=1)
+ax.set_title("Year-over-Year Change in Consumption (First Difference)")
+ax.set_xlabel("Year")
+ax.set_ylabel("Change (million ft^3)")
+ax.legend()
+plt.show()
+```
+
+```{python}
+#| label: eda-acf-levels
+# use 5 lags again as a reasonable number for 23 years of data
+plot_acf(ma_df["y"], lags=5, zero=False, title="ACF of Original Series")
+plt.xlabel("Lag (years)")
+plt.ylabel("ACF")
+plt.show()
+```
+
+```{python}
+#| label: eda-acf-pacf-diff
+# use 5 lags for both plots
+plot_acf(differenced, lags=5, zero=False, title="ACF of Differenced Series")
+plt.xlabel("Lag (years)")
+plt.ylabel("ACF")
+
+plot_pacf(differenced, lags=5, zero=False, title="PACF of Differenced Series")
+plt.xlabel("Lag (years)")
+plt.ylabel("PACF")
+plt.show()
+```
