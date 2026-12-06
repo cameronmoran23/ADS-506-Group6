@@ -96,3 +96,38 @@ outliers = ma_df[~y.between(lower, upper)]
 print(f"IQR bounds: {lower:,.0f} to {upper:,.0f}")
 print(f"Outliers: {len(outliers)}")
 ```
+
+```{python}
+#| label: eda-stationarity
+# 1. Check for stationarity with KPSS
+kpss_stat, kpss_pvalue, *_ = kpss(ma_df["y"], nlags="auto")
+print(f"kpss_stat: {kpss_stat:.4f}")
+print(f"kpss_pvalue: {kpss_pvalue:.2f}")
+
+# 2. Check for number of first differences needed
+# no seasonal differences (nsdiffs) because the data is annual
+first_diffs = ndiffs(ma_df["y"].to_numpy())
+print(f"First differences needed: {first_diffs}")
+
+# 3. Check stationarity again after differencing
+differenced = ma_df["y"].diff().dropna() # first differenced
+kpss_stat_diff, kpss_pvalue_diff, *_ = kpss(differenced, nlags="auto")
+print(f"kpss_stat (differenced): {kpss_stat_diff:.4f}")
+print(f"kpss_pvalue (differenced): {kpss_pvalue_diff:.2f}")
+```
+
+```{python}
+#| label: eda-ljungbox
+# lag = min(10, T/5) from textbook
+# T = len(ma_df) (= 23), so lag = 4
+
+# 1. Ljung-box test on the original series
+levels_test = acorr_ljungbox(ma_df["y"], lags=[4])
+print("Levels:")
+print(levels_test.round(4))
+
+# 2. Ljung-box test on the differenced series (from the stationarity cell)
+differenced_test = acorr_ljungbox(differenced, lags=[4])
+print("\nFirst difference:")
+print(differenced_test.round(4))
+```
