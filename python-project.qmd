@@ -386,19 +386,42 @@ fitted_list = [
 ]
 train_metrics = accuracy_table(train["y"], fitted_list)
 
-# add AICc for the models that report it (Modules 2-3)
-aicc_values = {
-    "AutoETS": sf_base.fitted_[0][0].model_["aicc"],
-    "AutoARIMA": sf_base.fitted_[0][1].model_["aicc"],
-    "LogAutoETS": sf_log.fitted_[0][0].model_["aicc"],
-    "LogAutoARIMA": sf_log.fitted_[0][1].model_["aicc"],
-}
-train_metrics["AICc"] = pd.Series(aicc_values).round(2)
 print(train_metrics)
 ```
 
 ```{python}
+#| label: valid-metrics
+# forecast the validation period (2016-2019) with every model
+base_fc = sf_base.predict(h=forecast_horizon)
+log_fc = sf_log.predict(h=forecast_horizon)
+tslm_fc = forecast_tslm(base_tslm, forecast_horizon, train["ds"].max(), name="TSLM")
+log_tslm_fc = forecast_tslm(log_tslm, forecast_horizon, train["ds"].max(), log=True, name="LogTSLM")
+prophet_fc = prophet_base.predict(valid[["ds"]])
+log_prophet_fc = prophet_log.predict(valid[["ds"]])
+mlp_fc = nf_mlp.predict()
+log_mlp_fc = nf_log_mlp.predict()
 
+# undo log transformations
+log_fc["LogAutoETS"] = np.exp(log_fc["LogAutoETS"])
+log_fc["LogAutoARIMA"] = np.exp(log_fc["LogAutoARIMA"])
+log_prophet_fc["yhat"] = np.exp(log_prophet_fc["yhat"])
+log_mlp_fc["LogMLP"] = np.exp(log_mlp_fc["LogMLP"])
+
+forecast_list = [
+    ("AutoETS", base_fc["AutoETS"]),
+    ("AutoARIMA", base_fc["AutoARIMA"]),
+    ("Naive", base_fc["Naive"]),
+    ("LogAutoETS", log_fc["LogAutoETS"]),
+    ("LogAutoARIMA", log_fc["LogAutoARIMA"]),
+    ("TSLM", tslm_fc["TSLM"]),
+    ("LogTSLM", log_tslm_fc["LogTSLM"]),
+    ("Prophet", prophet_fc["yhat"]),
+    ("LogProphet", log_prophet_fc["yhat"]),
+    ("MLP", mlp_fc["MLP"]),
+    ("LogMLP", log_mlp_fc["LogMLP"]),
+]
+valid_metrics = accuracy_table(valid["y"], forecast_list)
+print(valid_metrics)
 ```
 
 ```{python}
