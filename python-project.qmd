@@ -43,6 +43,7 @@ for name in ("prophet", "pytorch_lightning", "lightning.pytorch", "lightning_fab
     logging.getLogger(name).setLevel(logging.ERROR)
 
 RANDOM_SEED = 123
+np.random.seed(RANDOM_SEED)
 ```
 
 ## Load Data
@@ -451,7 +452,6 @@ print(valid_metrics)
 
 *LogProphet produces the best validation forecast with RMSE = 8,645  and MAPE = 1.46%. The interesting thing is that the base Prophet model performs worse (than the other models), at position 8 of 11 with RMSE = 13,466 and MAPE = 2.78%. It doesn't seem like the performance is that much worse, but it's position in the model leaderboard is significantly worse for the base Prophet model. The worst performing models are the MLP and LogMLP models which both have a MAPE of 4.00%. These models likely overfit to the training data, because of their complexity and the limited nature of the dataset we selected. Over 1 million training parameters with 2 hidden layers is likely excessive for this dataset, and led to possible overfitting.*
 
-
 ```{python}
 #| label: valid-plot
 # actual vs forecast for one model from each family
@@ -475,17 +475,62 @@ plt.show()
 ```
 
 ```{python}
+#| label: best-model-future-forecast
+# refit the best validation model (LogProphet) on all the data
+# forecast the next 4 years (2020-2023) with 80% and 95% intervals
+# The Prophet model only has one interval width per model, so fit twice (80% and 95%)
+full_log = ma_df[["ds", "y"]].copy()
+full_log["y"] = np.log(full_log["y"])
 
+final_80 = Prophet(yearly_seasonality=False, weekly_seasonality=False,
+                   daily_seasonality=False, interval_width=0.80)
+final_80.fit(full_log)
+final_95 = Prophet(yearly_seasonality=False, weekly_seasonality=False,
+                   daily_seasonality=False, interval_width=0.95)
+final_95.fit(full_log)
+
+# forecast the next 4 years and undo the log transformation
+future = final_95.make_future_dataframe(periods=forecast_horizon, freq="YS", include_history=False)
+fc_80 = final_80.predict(future)
+fc_95 = final_95.predict(future)
+final_fc = pd.DataFrame({
+    "ds": future["ds"],
+    "Forecast": np.exp(fc_95["yhat"]),
+    "lo-80": np.exp(fc_80["yhat_lower"]),
+    "hi-80": np.exp(fc_80["yhat_upper"]),
+    "lo-95": np.exp(fc_95["yhat_lower"]),
+    "hi-95": np.exp(fc_95["yhat_upper"]),
+})
+
+# don't use the full history again to focus on forecasts
+history = ma_df[ma_df["ds"] >= "2005-01-01"]
+fig, ax = plt.subplots(figsize=(8, 4))
+# actuals plotted
+ax.plot(history["ds"], history["y"], color="black", marker="o", label="Actual")
+# forecast plotted as line
+ax.plot(final_fc["ds"], final_fc["Forecast"], color="tab:blue", marker=".", label="LogProphet forecast")
+# 95% forecast interval plotted as shaded area
+ax.fill_between(final_fc["ds"], final_fc["lo-95"], final_fc["hi-95"],
+                color="tab:blue", alpha=0.15, label="95% interval")
+# 80% forecast interval plotted as shaded area
+ax.fill_between(final_fc["ds"], final_fc["lo-80"], final_fc["hi-80"],
+                color="tab:blue", alpha=0.3, label="80% interval")
+ax.set_title("Massachusetts Natural Gas Consumption Forecast, 2020-2023")
+ax.set_xlabel("Year")
+ax.set_ylabel("Consumption (million ft^3)")
+# 2 column legend to avoid crowding the plot
+ax.legend(loc="upper left", ncols=2)
+plt.show()
 ```
 
 ```{python}
-
-```
-
-```{python}
-
-```
-
-```{python}
-
+#| label: final-forecast-table
+# forecast table and ranges for the intervals
+final_table = pd.DataFrame({
+    "Year": final_fc["ds"].dt.year,
+    "Forecast": final_fc["Forecast"].round(0),
+    "80% interval": final_fc["lo-80"].map("{:,.0f}".format) + " - " + final_fc["hi-80"].map("{:,.0f}".format),
+    "95% interval": final_fc["lo-95"].map("{:,.0f}".format) + " - " + final_fc["hi-95"].map("{:,.0f}".format),
+})
+print(final_table)
 ```
