@@ -8,6 +8,7 @@ format:
         geometry: "top=1in, bottom=1in, left=0.75in, right=0.75in"
 execute:
     cache: false
+    warning: false
 ---
 
 ```{python}
@@ -19,7 +20,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.figure
-from statsmodels.tsa.stattools import kpss
+from statsmodels.tsa.stattools import kpss, adfuller
 from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
 from statsmodels.stats.diagnostic import acorr_ljungbox
 from statsforecast import StatsForecast
@@ -33,6 +34,8 @@ from neuralforecast import NeuralForecast
 from neuralforecast.models import MLP
 from neuralforecast.losses.pytorch import DistributionLoss
 
+warnings.filterwarnings("ignore")
+
 RANDOM_SEED = 123
 ```
 
@@ -41,9 +44,55 @@ RANDOM_SEED = 123
 ```{python}
 #| label: load-data
 us_total = pd.read_csv("data/us_total.csv")
+
 ma_df = us_total[us_total["state"] == "Massachusetts"].reset_index(drop=True)
+ma_df = ma_df.rename(columns={"state": "unique_id", "year": "ds"})
+ma_df["ds"] = pd.to_datetime(ma_df["ds"].astype(str), format="%Y")
 
 ma_df.head(5)
 ```
 
 ## Step 2 Exploratory Data Analysis
+```{python}
+#| label: eda-shape-and-date-range
+print(f"Shape: {ma_df.shape}")
+print(f"Date range: {ma_df['ds'].dt.year.min()}-{ma_df['ds'].dt.year.max()}")
+```
+
+```{python}
+#| label: eda-target-summary
+ma_df["y"].describe().round(0)
+```
+
+```{python}
+#| label: eda-data-quality
+# missing values per column
+print("Missing values:")
+print(ma_df.isna().sum())
+print()
+
+# duplicate years
+print(f"Duplicate years: {ma_df.duplicated(subset='ds').sum()}")
+
+# missing years
+years = ma_df["ds"].dt.year
+missing_years = []
+for year in range(years.min(), years.max() + 1):
+    if year not in years.values:
+        missing_years.append(year)
+print(f"Missing years: {missing_years}")
+```
+
+```{python}
+#| label: eda-outliers
+y = ma_df["y"]
+
+# calculate outliers using IQR method
+q1, q3 = y.quantile([0.25, 0.75])
+iqr = q3 - q1
+lower, upper = q1 - 1.5 * iqr, q3 + 1.5 * iqr
+
+outliers = ma_df[~y.between(lower, upper)]
+print(f"IQR bounds: {lower:,.0f} to {upper:,.0f}")
+print(f"Outliers: {len(outliers)}")
+```
