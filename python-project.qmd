@@ -13,7 +13,6 @@ execute:
 
 ```{python}
 #| label: setup
-import time
 import logging
 import warnings
 import numpy as np
@@ -224,6 +223,8 @@ print(f"Training: {train['ds'].dt.year.min()}-{train['ds'].dt.year.max()} ({len(
 print(f"Validation: {valid['ds'].dt.year.min()}-{valid['ds'].dt.year.max()} ({len(valid)} years)")
 ```
 
+*Split the data into a training set (1997–2015) and a validation set (2016–2019). The training set has 19 years of data and the validation set has 4 years.*
+
 ```{python}
 #| label: tslm-helpers
 # TSLM helpers from Modules 3-4, adapted to our dataset
@@ -244,9 +245,11 @@ def forecast_tslm(fit, h, last_date, log=False, name="TSLM"):
     return pd.DataFrame({"unique_id": "Massachusetts", "ds": future_dates, name: preds})
 ```
 
+*These helper functions are in place to assist in the training, forecasting, etc. of the TSLM models. They come from modules 3-4 of the class materials.*
+
 ```{python}
 #| label: fit-models
-# set forecast horzion to be 4 which matches validation (2016-2019)
+# set forecast horizon to be 4 which matches validation (2016-2019)
 forecast_horizon = 4
 
 # auto ETS, auto ARIMA and naive baseline on the original series
@@ -315,6 +318,8 @@ nf_log_mlp.fit(train_log)
 print("All models fit")
 ```
 
+*We fit 11 models in this cell. 2 Auto Arima, 2 Auto ETS 2 TSLM, 2 Prophet, and 2 MLP, and one Naive Baseline. These models all have two variants because they are fit to both the original and log-transformed data. Because the data is annual, any seasonal settings are turned off.*
+
 ```{python}
 #| label: model-specs
 # report the specs of each model
@@ -339,9 +344,8 @@ print(f"BaseTSLM: trend coefficient = {base_tslm[0].coef_[0]:,.0f} per year")
 print(f"LogTSLM: trend coefficient = {log_tslm[0].coef_[0]:.4f} per year")
 
 # Prophet
-for name, model, data in [("Prophet", prophet_base, train), ("LogProphet", prophet_log, train_log)]:
-    trend = model.predict(data[["ds"]])["trend"]
-    print(f"{name}: {model.growth} trend")
+print(f"Prophet: {prophet_base.growth} trend")
+print(f"LogProphet: {prophet_log.growth} trend")
 
 # MLP
 fitted_mlp = nf_mlp.models[0]
@@ -350,6 +354,14 @@ print(f"MLP: input size = {fitted_mlp.hparams.input_size} years, "
       f"hidden layers = {fitted_mlp.hparams.num_layers} x {fitted_mlp.hparams.hidden_size}, "
       f"parameters = {n_params:,}")
 ```
+
+*ETS: AutoETS selected ETS(A,N,N), which has additive errors, no trend, and no seasonality.*
+
+*ARIMA: AutoARIMA selected ARIMA(0,1,0), a random walk with no coefficients to estimate, which matches what the ACF/PACF plots suggested.*
+
+*TSLM and Prophet: Both use a linear trend. The TSLM estimates growth of about 4,528 million ft^3 per year (0.0115 log units). Unlike the auto ETS and ARIMA models, these models assume the upward trend continues.*
+
+*MLP: The network uses the last 4 years as inputs and has 2 hidden layers of 1,024 units. There are about 1.06 million parameters for the model.*
 
 ```{python}
 #| label: metrics-function
@@ -369,9 +381,11 @@ def accuracy_table(actual, forecasts, sort_by="RMSE"):
     return metrics_df.set_index("Model")
 ```
 
+*This is a helper function to compute accuracy metrics for the various models.*
+
 ```{python}
 #| label: train-metrics
-# in-sample fitted values for each model (log models back-transformed with exp)
+# get performance on the training data (in-sample) for each model
 train_x = tslm_design_matrix(len(train))
 fitted_list = [
     ("AutoETS", sf_base.fitted_[0][0].predict_in_sample()["fitted"]),
@@ -388,6 +402,10 @@ train_metrics = accuracy_table(train["y"], fitted_list)
 
 print(train_metrics)
 ```
+
+*The trend models (TSLM and Prophet) fit the training data best, with MAPEs of 4.17%. Their log-transformed counterparts (LogTSLM and LogProphet) have lower MAPE values of 4.15% and 2.71% respectively. The random-walk models (AutoETS and AutoARIMA) have almost the same error metrics (MAPE 4.38%) because they all forecast each year as the previous year's value, essentially the Naive model (MAPE 4.6%). The log transformation helped both the TSLM and Prophet models by reducing their errors, but it helped the Prophet model the most (4.17% to 2.71%).*
+
+*The MLP models aren't included because it can't forecast for years without 4 previous years of data, so its error metrics aren't comparable to the other models.*
 
 ```{python}
 #| label: valid-metrics
@@ -423,6 +441,9 @@ forecast_list = [
 valid_metrics = accuracy_table(valid["y"], forecast_list)
 print(valid_metrics)
 ```
+
+*LogProphet produces the best validation forecast with RMSE = 8,645  and MAPE = 1.46%. The interesting thing is that the base Prophet model performs worse (than the other models), at position 8 of 11 with RMSE = 13,466 and MAPE = 2.78%. It doesn't seem like the performance is that much worse, but it's position in the model leaderboard is significantly worse for the base Prophet model. The worst performing models are the MLP and LogMLP models which both have a MAPE of 4.00%. These models likely overfit to the training data, because of their complexity and the limited nature of the dataset we selected. Over 1 million training parameters with 2 hidden layers is likely excessive for this dataset, and led to possible overfitting.*
+
 
 ```{python}
 
