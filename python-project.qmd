@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.figure
-from statsmodels.tsa.stattools import kpss, adfuller
+from statsmodels.tsa.stattools import kpss
 from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
 from statsmodels.stats.diagnostic import acorr_ljungbox
 from statsforecast import StatsForecast
@@ -59,10 +59,14 @@ print(f"Shape: {ma_df.shape}")
 print(f"Date range: {ma_df['ds'].dt.year.min()}-{ma_df['ds'].dt.year.max()}")
 ```
 
+*The data has 23 annual observations (1997–2019) with three columns: `unique_id` (state), `ds` (year), and `y` (consumption).*
+
 ```{python}
 #| label: eda-target-summary
 ma_df["y"].describe().round(0)
 ```
+
+*The average consumption for the series is ~402,700 million ft^3, with a standard deviation of ~33,800. Consumption ranges from 343,314 to 449,194.*
 
 ```{python}
 #| label: eda-data-quality
@@ -83,6 +87,8 @@ for year in range(years.min(), years.max() + 1):
 print(f"Missing years: {missing_years}")
 ```
 
+*There are no missing values, duplicate years, or gaps/missing years in the data, so no cleaning is necessary.*
+
 ```{python}
 #| label: eda-outliers
 y = ma_df["y"]
@@ -96,6 +102,8 @@ outliers = ma_df[~y.between(lower, upper)]
 print(f"IQR bounds: {lower:,.0f} to {upper:,.0f}")
 print(f"Outliers: {len(outliers)}")
 ```
+
+*No values fall outside the IQR bounds (293,067 to 512,355). Even if there were outliers that were relatively close to these bounds, they would not be removed because they would likely be real datapoints.*
 
 ```{python}
 #| label: eda-stationarity
@@ -116,18 +124,4 @@ print(f"kpss_stat (differenced): {kpss_stat_diff:.4f}")
 print(f"kpss_pvalue (differenced): {kpss_pvalue_diff:.2f}")
 ```
 
-```{python}
-#| label: eda-ljungbox
-# lag = min(10, T/5) from textbook
-# T = len(ma_df) (= 23), so lag = 4
-
-# 1. Ljung-box test on the original series
-levels_test = acorr_ljungbox(ma_df["y"], lags=[4])
-print("Levels:")
-print(levels_test.round(4))
-
-# 2. Ljung-box test on the differenced series (from the stationarity cell)
-differenced_test = acorr_ljungbox(differenced, lags=[4])
-print("\nFirst difference:")
-print(differenced_test.round(4))
-```
+*We followed the FPPpy Chapter 9 testing flow. The KPSS test on the original series gives a statistic of 0.5873 with a p-value of 0.02, so we reject the null hypothesis of stationarity. The ndiffs function shows that one first difference is needed, and no seasonal differencing applies to in this case because it's annual data. After one difference, the KPSS p-value is 0.0957 with a p-value of 0.1, so we fail to reject the null hypothesis of stationarity, and the differenced series is stationary.*
