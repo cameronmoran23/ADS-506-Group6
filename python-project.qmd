@@ -11,6 +11,10 @@ execute:
     warning: false
 ---
 
+## Introduction
+
+*This project aims to accurately forecast annual natural gas consumption for Massachusetts (in million cubic feet). It uses historical data from 1997 to 2019, gathered from the USGas package in R, extracted to a CSV file for use in Python. The project applies various forecasting methods and techniques learned in the ADS-506 course.*
+
 ```{python}
 #| label: setup
 import logging
@@ -21,13 +25,10 @@ import matplotlib.pyplot as plt
 import matplotlib.figure
 from statsmodels.tsa.stattools import kpss
 from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
-from statsmodels.stats.diagnostic import acorr_ljungbox
 from statsforecast import StatsForecast
 from statsforecast.arima import ndiffs, ARIMASummary
-from statsforecast.models import ARIMA, AutoARIMA, AutoETS, Naive
-from fpppy.utils import plot_series, plot_diagnostics
+from statsforecast.models import AutoARIMA, AutoETS, Naive
 from fpppy.models import LinearRegression
-from utilsforecast.plotting import plot_series as plot_series_multi
 from prophet import Prophet
 from neuralforecast import NeuralForecast
 from neuralforecast.models import MLP
@@ -147,7 +148,7 @@ ax.set_ylabel("Consumption (million ft^3)")
 plt.show()
 ```
 
-*The annual consumption for Massachusetts trends upward over the time period. There is no seasonality because the data is annual. There are noticeable swings, such as the 2011 peak followed by the 2012 drop, likely from seasonal factors our time interval doesn't allow us to investigate.*
+*The annual consumption for Massachusetts trends upward over the time period. There is no seasonality because the data is annual. There are noticeable swings, such as the 2011 peak followed by the 2012 drop, likely from differences in winter conditions from year to year.*
 
 ```{python}
 #| label: eda-time-plot-ma
@@ -182,7 +183,7 @@ ax.set_ylabel("Change (million ft^3)")
 plt.show()
 ```
 
-*The year-over-year changes fluctuate around zero with an overall positive trend. The changes show clear swings, some more extreme than others. This is a very noisy dataset and we will have to compensate for that in our modeling.*
+*The year-over-year changes fluctuate around zero with an overall positive average. The changes show clear swings, some more extreme than others. This is a very noisy dataset and we will have to compensate for that in our modeling.*
 
 ```{python}
 #| label: eda-acf-levels
@@ -324,7 +325,7 @@ nf_log_mlp.fit(train_log)
 print("All models fit")
 ```
 
-*We fit 11 models in this cell. 2 Auto Arima, 2 Auto ETS 2 TSLM, 2 Prophet, and 2 MLP, and one Naive Baseline. These models all have two variants because they are fit to both the original and log-transformed data. Because the data is annual, any seasonal settings are turned off.*
+*We fit 11 models in this cell. 2 Auto Arima, 2 Auto ETS, 2 TSLM, 2 Prophet, and 2 MLP, and one Naive Baseline. These models all have two variants because they are fit to both the original and log-transformed data. Because the data is annual, any seasonal settings are turned off.*
 
 ```{python}
 #| label: model-specs
@@ -450,7 +451,7 @@ valid_metrics = accuracy_table(valid["y"], forecast_list)
 print(valid_metrics)
 ```
 
-*LogProphet produces the best validation forecast with RMSE = 8,645  and MAPE = 1.46%. The interesting thing is that the base Prophet model performs worse (than the other models), at position 8 of 11 with RMSE = 13,466 and MAPE = 2.78%. It doesn't seem like the performance is that much worse, but it's position in the model leaderboard is significantly worse for the base Prophet model. The worst performing models are the MLP and LogMLP models which both have a MAPE of 4.00%. These models likely overfit to the training data, because of their complexity and the limited nature of the dataset we selected. Over 1 million training parameters with 2 hidden layers is likely excessive for this dataset, and led to possible overfitting.*
+*LogProphet produces the best validation forecast with RMSE = 8,645  and MAPE = 1.46%. The interesting thing is that the base Prophet model performs worse (than the other models), at position 8 of 11 with RMSE = 13,466 and MAPE = 2.78%. It doesn't seem like the performance is that much worse, but its position in the model leaderboard is significantly worse for the base Prophet model. The worst performing models are the MLP and LogMLP models which both have a MAPE of 4.00%. These models likely overfit to the training data, because of their complexity and the limited nature of the dataset we selected. Over 1 million training parameters with 2 hidden layers is likely excessive for this dataset, and led to possible overfitting.*
 
 ```{python}
 #| label: valid-plot
@@ -460,7 +461,7 @@ valid_fc = valid[["ds", "y"]].reset_index(drop=True)
 for name, forecast in forecast_list:
     valid_fc[name] = np.asarray(forecast)
 
-# don't keep the entire history of the forecast period will be very small
+# don't keep the entire history or the forecast period will be very small
 history = ma_df[ma_df["ds"] >= "2005-01-01"]
 fig, ax = plt.subplots(figsize=(8, 4))
 ax.plot(history["ds"], history["y"], color="black", marker="o", label="Actual")
@@ -473,6 +474,10 @@ ax.set_ylabel("Consumption (million ft^3)")
 ax.legend(ncols=3, fontsize=8)
 plt.show()
 ```
+
+*LogAutoETS, AutoARIMA, and the Naive baseline all overlap in the plot. They predict a horizontal line, with no change in the forecast over time. It's the line at around 440,000. The TSLM model forecasts a steep line which indicates that it does capture the upward trend, but may do so too aggressively. The MLP model tries to capture the peaks and dips, but does so incorrectly. The LogProphet model performs the best, because it captures a very small upward trend.*
+
+## Best Model
 
 ```{python}
 #| label: best-model-future-forecast
@@ -523,6 +528,8 @@ ax.legend(loc="upper left", ncols=2)
 plt.show()
 ```
 
+*We refit the LogProphet model on all 23 year of data (1997-2019) to forecast the next 4 years (2020–2023). The forecasts show a slight upward trend that is consistent with the historical data, if you were to smooth out the plot. There are a lot of peaks and dips in the historical data, but there is an underlying upward trend that the LogProphet model captures. The plot also showcases the 80% and 95% forecast intervals, which required fitting the same model twice to get both intervals.*
+
 ```{python}
 #| label: final-forecast-table
 # forecast table and ranges for the intervals
@@ -534,3 +541,15 @@ final_table = pd.DataFrame({
 })
 print(final_table)
 ```
+
+*The prediction intervals widen out very quickly over the 4 year forecast. The 95% interval for 2020 is 416,942 - 470,060 and grows to 379,486 - 519,479 in 2023, which is a significant increase in uncertainty. The 80% interval is narrower, but still grows from 4425,408 - 460,314 in 2020 to 406,015 - 492,263 in 2023. The actual forecast values grow much more gradually, starting at 441,756 in 2020 to 447,415 in 2023.*
+
+## Conclusions
+
+*Massachusetts natural gas consumption grew gradually from 1997 to 2019, with large year-to-year swings and no seasonality present due to the annual nature of the data. The series is non-stationary and is fixed with a first difference.*
+
+*LogProphet performed the best on the validation set (MAPE 1.46%). The ETS, ARIMA, and Naive models all performed similarly (MAPE 2.15%), with the MLP models performing the worst (MAPE 4.00%). Since the LogProphet model performed the best and the other models performed too closely or worse than the Naive baseline, the LogProphet model was selected as the best model.*
+
+*The main limitation for this project is the small dataset. There were only 23 years of data, so we made the validation set 4 years (2016-2019) and the training set 19 years (1997-2015). This is a very small dataset for a time series project and led to some of the models overfitting. For example, the MLP models were too complex for the data we used, and likely could have had better performance with a simpler model or a larger dataset.*
+
+*Forecasting for future time periods was shown in the last few cells of this notebook. This is how the code can be used to produce the next steps for forecasting this series. Models can also be retrained if new data becomes available, and the forecasts will be updated accordingly. The LogProphet model performed best for the training data we used, but that may not be the case for future data. The model can be retrained and re-evaluated if new data becomes available.*
